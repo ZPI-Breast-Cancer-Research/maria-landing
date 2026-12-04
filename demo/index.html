@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MARIA — demo</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/favicon.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  video { display: block; width: 100vw; height: 100vh; object-fit: contain; background: #000; }
+  video:not([controls]) { cursor: none; }
+</style>
+</head>
+<body>
+<video id="v" autoplay playsinline preload="auto" poster="/demo-poster.jpg">
+  <source src="/demo.mp4" type="video/mp4">
+</video>
+<script>
+  var v = document.getElementById('v');
+  // Autoplay z dźwiękiem bywa blokowany: wtedy start wyciszony + kontrolki
+  v.play().catch(function () { v.muted = true; v.controls = true; v.play(); });
+  v.addEventListener('ended', function () { v.controls = true; });
+  // Klik = pauza/wznowienie, F = pełny ekran
+  v.addEventListener('click', function () { if (!v.controls) v.paused ? v.play() : v.pause(); });
+  v.addEventListener('dblclick', toggleFs);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'f' || e.key === 'F') toggleFs();
+    if (e.key === ' ') { e.preventDefault(); v.paused ? v.play() : v.pause(); }
+  });
+  function toggleFs() {
+    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  }
+</script>
+</body>
+</html>

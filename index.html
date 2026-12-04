@@ -230,6 +230,10 @@
     .pulse { animation: pulse 3.2s ease-in-out infinite; transform-origin: 228px 196px; }
     @keyframes pulse { 50% { opacity: .55; } }
   }
+
+  /* demo video */
+  .demo-video { position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+  .demo-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
 </style>
 </head>
 <body>
@@ -238,6 +242,7 @@
   <div class="wrap">
     <a class="brand" href="#"><img src="logo.png" alt="">MARIA</a>
     <nav>
+      <a href="#film">Demo</a>
       <a href="#moduly">Moduły</a>
       <a href="#petla">Pętla uczenia</a>
       <a href="#modele">Wersje modeli</a>
@@ -313,6 +318,24 @@
       </div>
     </div>
   </section>
+
+  <!-- demo video -->
+  <section id="film">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">Demo</span>
+        <h2>MARIA w działaniu</h2>
+        <p class="sub">Krótki przegląd aplikacji: od wczytania badania, przez segmentację i ekstrakcję danych z opisu, po weryfikację przez radiologa.</p>
+      </div>
+      <div class="demo-video">
+        <video id="demo-video" controls playsinline preload="metadata" poster="demo-poster.jpg">
+          <source src="demo.mp4" type="video/mp4">
+          Twoja przeglądarka nie obsługuje odtwarzania wideo. <a href="demo.mp4">Pobierz film</a>.
+        </video>
+      </div>
+    </div>
+  </section>
+
 
   <!-- modules -->
   <section id="moduly" class="band">

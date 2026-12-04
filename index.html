@@ -3,482 +3,941 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MARIA — analiza zmian w MRI piersi z radiologiem w pętli</title>
-<meta name="description" content="MARIA łączy automatyczną segmentację zmian w MRI piersi z ekstrakcją danych BI-RADS z opisu badania. Radiolog weryfikuje wynik, a jego poprawki uczą kolejne wersje modeli.">
-<meta property="og:title" content="MARIA — MRI piersi, radiolog w pętli">
-<meta property="og:description" content="Segmentacja zmian, dane z opisu i modele, które uczą się na poprawkach radiologa.">
+<title>MARIA — MRI Automated Radiology Image Assessment</title>
+<meta name="description" content="MARIA pomaga radiologom oceniać zmiany w MRI piersi. Model obrysowuje zmianę w 3D i wypełnia formularz BI-RADS z opisu badania, radiolog decyduje, a każda poprawka uczy kolejną wersję modelu.">
+<meta property="og:title" content="MARIA — Model proponuje. Radiolog decyduje. Każda poprawka uczy.">
+<meta property="og:description" content="Aplikacja, która pomaga radiologom oceniać zmiany w MRI piersi. Projekt ZPI, Politechnika Wrocławska.">
 <meta property="og:image" content="https://maria.jlizak.com/logo.png">
-<meta name="theme-color" content="#0d152b">
+<meta name="theme-color" content="#15273F">
 <link rel="icon" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400&family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.add('js');</script>
 <style>
+  /* ============================================================
+     System marki MARIA (plakat, prezentacja, aplikacja)
+     Granat: tło i tekst. Róż wstążki: to, co robi człowiek, i akcenty.
+     ============================================================ */
   :root {
-    --base: #0d152b;
-    --island: #15203f;
-    --deep: #0a1124;
-    --line: #2a3a68;
-    --line-soft: rgba(123, 140, 180, 0.18);
-    --ink: #f1f4f8;
-    --ink-muted: #c9cfdf;
-    --ink-faint: #97a1bb;
-    --pink: #ec6f98;
-    --pink-soft: #f6a3c0;
-    --pink-tint: rgba(236, 111, 152, 0.14);
-    --mint: #7fd0b4;
-    --coral: #ff7a5e;
+    /* kolor */
+    --navy: #15273F;
+    --navy-line: rgba(241, 244, 248, 0.14);
+    --bg: #FBF7F8;
+    --blush: #F8DDE6;
+    --white: #FFFFFF;
+    --ink: #15273F;
+    --ink-soft: #3E4B66;
+    --muted: #5C6A83;
+    --rule: #E8D3DC;
+    --pink: #EC6F98;        /* wstążka, grafika, tekst na granacie */
+    --pink-hover: #F283A8;
+    --pink-deep: #D1457A;   /* duże nagłówki na jasnym */
+    --pink-text: #B8336A;   /* mały tekst na jasnym (AA) */
+    --on-navy: #F1F4F8;
+    --on-navy-soft: #B9C3D9;
+    --struck-navy: #7D8AA6;
+    --mint: #7FD0B4;        /* potwierdzone, na granacie */
+    --ok: #155E4B;          /* potwierdzone, na jasnym */
+
+    /* typografia */
     --sans: "Public Sans", -apple-system, "Segoe UI", sans-serif;
     --mono: "Source Code Pro", ui-monospace, Menlo, monospace;
-    --wrap: 1160px;
+    --t-xs: 0.8125rem;
+    --t-sm: 0.9375rem;
+    --t-md: 1.0625rem;
+    --t-lg: clamp(1.125rem, 1rem + 0.45vw, 1.375rem);
+    --t-xl: clamp(1.5rem, 1.15rem + 1.2vw, 2.125rem);
+    --t-2xl: clamp(2.25rem, 1.4rem + 3.1vw, 4rem);
+    --t-3xl: clamp(2.5rem, 1.2rem + 3.6vw, 4rem);
+    --t-num: clamp(5rem, 3rem + 8vw, 10.5rem);
+
+    /* odstępy */
+    --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px;  --s-5: 24px;
+    --s-6: 32px; --s-7: 48px; --s-8: 72px; --s-9: 112px; --s-10: 152px;
+
+    /* siatka */
+    --wrap: 1520px;
+    --pad: clamp(20px, 4.5vw, 72px);
+    --gutter: clamp(16px, 2.2vw, 32px);
+    --radius: 14px;
+
+    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
   body {
-    margin: 0;
-    background: var(--base);
-    color: var(--ink);
-    font: 400 17px/1.6 var(--sans);
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 400 var(--t-md)/1.6 var(--sans);
     -webkit-font-smoothing: antialiased;
   }
+  ::selection { background: var(--pink); color: var(--navy); }
+  img, svg, video { display: block; max-width: 100%; }
+  img { height: auto; }
   a { color: inherit; }
-  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 28px; }
-  .mono { font-family: var(--mono); }
+  :focus-visible { outline: 3px solid var(--pink); outline-offset: 3px; border-radius: 4px; }
+  p { margin: 0 0 var(--s-4); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .skip { position: absolute; left: var(--s-4); top: -60px; z-index: 60; background: var(--pink); color: var(--navy); padding: var(--s-2) var(--s-4); font-weight: 700; }
+  .skip:focus { top: var(--s-2); }
 
-  /* nav */
-  .nav {
-    position: sticky; top: 0; z-index: 20;
-    background: rgba(13, 21, 43, 0.82);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--line-soft);
-  }
-  .nav .wrap { display: flex; align-items: center; gap: 32px; height: 64px; }
-  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; letter-spacing: 0.12em; }
-  .brand img { width: 30px; height: 30px; border-radius: 7px; }
-  .nav nav { display: flex; gap: 26px; margin-left: auto; }
-  .nav nav a { text-decoration: none; color: var(--ink-muted); font-size: 15px; font-weight: 500; }
-  .nav nav a:hover { color: var(--ink); }
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--pad); }
+  .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }
+  .num { font-variant-numeric: tabular-nums; }
+  .pk { color: var(--pink-deep); }
+  .hero .pk, .navy .pk, .foot .pk { color: var(--pink); }
 
-  /* hero */
-  .hero { position: relative; overflow: hidden; padding: 92px 0 96px; }
-  .hero::before {
-    content: ""; position: absolute; inset: -20% -10% auto auto; width: 760px; height: 760px;
-    background: radial-gradient(closest-side, rgba(236, 111, 152, 0.16), transparent 70%);
-    pointer-events: none;
-  }
-  .hero .wrap { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.2fr); gap: 64px; align-items: center; position: relative; }
-  .eyebrow {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
-    color: var(--pink-soft);
-  }
-  .eyebrow::before { content: ""; width: 22px; height: 2px; background: var(--pink); border-radius: 2px; }
-  h1 {
-    font-size: clamp(40px, 5.2vw, 64px); line-height: 1.04; letter-spacing: -0.025em;
-    font-weight: 800; margin: 18px 0 22px;
-  }
-  h1 em { font-style: normal; color: var(--pink); }
-  .lead { font-size: 19px; color: var(--ink-muted); max-width: 33em; margin: 0 0 34px; }
-  .cta { display: flex; gap: 14px; flex-wrap: wrap; }
+  h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -0.025em; }
+  h2 { font-size: var(--t-2xl); line-height: 1.04; text-wrap: balance; }
+  h3 { font-size: var(--t-xl); line-height: 1.12; }
+  .kicker { display: block; font-size: var(--t-xl); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; color: var(--pink-deep); margin-top: var(--s-3); }
+  .lede { font-size: var(--t-lg); line-height: 1.55; color: var(--ink-soft); max-width: 32em; }
+  .cap { font-size: var(--t-sm); color: var(--muted); line-height: 1.5; }
+
+  .link { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; text-decoration-color: var(--pink); transition: text-decoration-thickness 0.2s var(--ease); }
+  .link:hover { text-decoration-thickness: 4px; }
   .btn {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 13px 22px; border-radius: 8px; font-weight: 600; font-size: 16px; text-decoration: none;
-    transition: transform .15s ease, background .15s ease;
+    display: inline-flex; align-items: center; gap: var(--s-3);
+    background: var(--pink); color: var(--navy); font-weight: 800; text-decoration: none;
+    padding: 14px 24px 14px 16px; border-radius: 999px;
+    transition: transform 0.25s var(--ease), background 0.2s;
   }
-  .btn:hover { transform: translateY(-1px); }
-  .btn-primary { background: var(--pink); color: #2a0e1a; }
-  .btn-primary:hover { background: #f283a8; }
-  .btn-ghost { border: 1px solid var(--line); color: var(--ink); }
-  .btn-ghost:hover { background: var(--island); }
+  .btn:hover { background: var(--pink-hover); transform: translateY(-2px); }
+  .btn .play { width: 28px; height: 28px; border-radius: 50%; background: var(--navy); display: grid; place-items: center; }
+  .btn .play::before { content: ""; border-left: 9px solid var(--pink); border-top: 6px solid transparent; border-bottom: 6px solid transparent; margin-left: 3px; }
 
-  /* viewer illustration */
-  .viewer {
-    background: var(--island);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255,255,255,0.06);
-    overflow: hidden;
-    font-size: 13px;
+  /* ---------- nagłówek ---------- */
+  .top { position: sticky; top: 0; z-index: 40; background: var(--navy); color: var(--on-navy); border-bottom: 1px solid var(--navy-line); }
+  .top .wrap { display: flex; align-items: center; gap: var(--s-6); height: 64px; }
+  .brand { display: flex; align-items: center; gap: var(--s-3); text-decoration: none; font-weight: 900; letter-spacing: 0.04em; font-size: 1.125rem; }
+  .brand img { width: 32px; height: 32px; border-radius: 6px; }
+  .toc { margin-left: auto; display: flex; gap: var(--s-5); font-size: var(--t-sm); font-weight: 600; overflow-x: auto; scrollbar-width: none; }
+  .toc::-webkit-scrollbar { display: none; }
+  .toc a { color: var(--on-navy-soft); text-decoration: none; padding: var(--s-2) 0; white-space: nowrap; border-bottom: 2px solid transparent; transition: color 0.2s, border-color 0.2s; }
+  .toc a:hover { color: var(--on-navy); }
+  .toc a[aria-current="true"] { color: var(--on-navy); border-color: var(--pink); }
+
+  /* ---------- poprawka: przekreślenie + różowy wpis ---------- */
+  .fix { white-space: nowrap; --mark: var(--pink); }
+  .fix del { position: relative; text-decoration: none; color: var(--muted); }
+  .hero .fix del, .navy .fix del { color: var(--struck-navy); }
+  .fix del::after {
+    content: ""; position: absolute; left: -0.05em; right: -0.05em; top: 54%;
+    height: max(2px, 0.08em); border-radius: 99px; background: var(--mark);
+    transform: rotate(-3deg) scaleX(1); transform-origin: left center;
+    transition: transform 0.45s var(--ease) var(--d, 0s);
   }
-  .viewer-top { white-space: nowrap; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 11px 14px; background: #1e2d5a; color: var(--ink-muted); }
-  .viewer-top b { color: var(--ink); font-weight: 600; }
-  .viewer-top .pill { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--pink-soft); background: var(--pink-tint); padding: 2px 8px; border-radius: 99px; }
-  .viewer-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-  .scan { background: #000; position: relative; min-height: 300px; }
-  .scan svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .scan .tag { position: absolute; left: 10px; top: 8px; color: #d6dceb; font-size: 12px; }
-  .scan .tag span { color: #8892aa; }
-  .panel { padding: 4px 0; border-left: 1px solid var(--line); }
-  .panel h4 { margin: 0; padding: 10px 14px; font-size: 12.5px; font-weight: 600; background: #2d3d69; display: flex; justify-content: space-between; }
-  .panel h4 small { font-weight: 400; color: var(--ink-faint); }
-  .row { white-space: nowrap; display: flex; justify-content: space-between; gap: 8px; padding: 7px 14px; border-bottom: 1px solid var(--line-soft); }
-  .row span:first-child { color: var(--ink-faint); }
-  .ok { color: var(--mint); }
-  .fix { color: var(--pink); }
-  .viewer-foot { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--ink-faint); }
-  .viewer-foot .fix { margin-left: auto; font-weight: 600; }
-
-  /* sections */
-  section { padding: 96px 0; }
-  .band { background: var(--deep); border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
-  h2 { font-size: clamp(30px, 3.4vw, 42px); line-height: 1.12; letter-spacing: -0.02em; margin: 14px 0 16px; font-weight: 800; }
-  .sub { color: var(--ink-muted); font-size: 18px; max-width: 40em; margin: 0; }
-  .head { margin-bottom: 52px; }
-
-  /* modules */
-  .modules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-  .card {
-    background: var(--island); border: 1px solid var(--line); border-radius: 12px; padding: 28px;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+  .fix ins {
+    text-decoration: none; color: var(--mark); display: inline-block; margin-left: 0.22em;
+    clip-path: inset(-0.3em -0.3em -0.3em -0.3em);
+    transition: clip-path 0.55s var(--ease) calc(var(--d, 0s) + 0.42s);
   }
-  .card .ico { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; background: var(--pink-tint); color: var(--pink); margin-bottom: 18px; }
-  .card h3 { margin: 0 0 10px; font-size: 21px; letter-spacing: -0.01em; }
-  .card p { margin: 0 0 16px; color: var(--ink-muted); font-size: 16px; }
-  .card ul { margin: 0; padding: 0; list-style: none; font-size: 15px; color: var(--ink-faint); }
-  .card li { padding: 6px 0 6px 20px; position: relative; border-top: 1px solid var(--line-soft); }
-  .card li::before { content: ""; position: absolute; left: 2px; top: 15px; width: 7px; height: 7px; border-radius: 50%; background: var(--pink); opacity: .75; }
+  .fix.rule { --mark: var(--ink); }
+  .fix.light { --mark: var(--pink-deep); }
+  html.js .fix:not(.on) del::after { transform: rotate(-3deg) scaleX(0); }
+  html.js .fix:not(.on) ins { clip-path: inset(-0.3em 100% -0.3em -0.3em); }
 
-  /* loop */
-  .loop { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; counter-reset: step; position: relative; }
-  .step { position: relative; padding: 0 18px 0 0; }
-  .step .dot {
-    width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
-    background: var(--base); border: 2px solid var(--pink); color: var(--pink); font-weight: 700; font-family: var(--mono);
-    position: relative; z-index: 1; margin-bottom: 20px;
-  }
-  .step:not(:last-child)::after {
-    content: ""; position: absolute; top: 23px; left: 46px; right: 0; height: 2px;
-    background: repeating-linear-gradient(90deg, var(--pink) 0 6px, transparent 6px 12px); opacity: .55;
-  }
-  .step h3 { margin: 0 0 8px; font-size: 18px; }
-  .step p { margin: 0; color: var(--ink-faint); font-size: 15px; }
-  .back {
-    margin-top: 40px; display: flex; align-items: center; gap: 14px;
-    padding: 18px 22px; border-radius: 10px; border: 1px dashed rgba(236,111,152,.45); color: var(--ink-muted); font-size: 16px;
-  }
-  .back svg { flex: none; color: var(--pink); }
+  /* ---------- hero ---------- */
+  .hero { background: var(--navy); color: var(--on-navy); position: relative; padding-top: var(--s-8); }
+  .hero .grid { align-items: center; }
+  .hero-text { grid-column: 1 / span 7; padding-bottom: var(--s-7); }
+  h1 .fix { white-space: normal; }
+  h1 .fix ins { margin-left: 0; }
+  .acro { font-size: var(--t-lg); font-weight: 500; color: var(--on-navy-soft); margin-bottom: var(--s-6); }
+  .acro b { color: var(--pink); font-weight: 800; }
+  h1 { font-size: var(--t-3xl); line-height: 1.03; letter-spacing: -0.03em; margin-bottom: var(--s-6); }
+  h1 .line { display: block; }
+  .hero .lede { color: var(--on-navy-soft); margin-bottom: var(--s-7); }
+  .hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-6); }
 
-  /* gate */
-  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
-  .checks { list-style: none; padding: 0; margin: 28px 0 0; }
-  .checks li { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line-soft); color: var(--ink-muted); }
-  .checks li b { color: var(--ink); font-weight: 600; display: block; }
-  .checks svg { flex: none; margin-top: 3px; color: var(--mint); }
-  .registry { background: var(--island); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 14.5px; }
-  .registry .rh { padding: 14px 18px; background: #2d3d69; font-weight: 600; display: flex; justify-content: space-between; }
-  .registry .rh small { font-weight: 400; color: var(--ink-faint); }
-  .ver { display: grid; grid-template-columns: 1.1fr 1.3fr 1fr; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--line-soft); align-items: center; }
-  .ver b { font-weight: 600; }
-  .alias { font-family: var(--mono); font-size: 12.5px; padding: 2px 8px; border-radius: 99px; justify-self: start; }
-  .alias.champ { color: var(--mint); background: rgba(127,208,180,.12); }
-  .alias.chall { color: var(--pink-soft); background: var(--pink-tint); }
-  .alias.rej { color: var(--coral); background: rgba(255,122,94,.12); }
-  .alias.arch { color: var(--ink-faint); background: rgba(151,161,187,.12); }
-  .ver .act { justify-self: end; color: var(--ink-faint); font-size: 13.5px; }
-  .ver .act.go { color: var(--pink); font-weight: 600; }
-
-  /* roles */
-  .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-  .role { padding: 26px 0 0; border-top: 2px solid var(--line); }
-  .role:first-child { border-top-color: var(--pink); }
-  .role h3 { margin: 0 0 8px; font-size: 20px; }
-  .role p { margin: 0; color: var(--ink-muted); font-size: 16px; }
-
-  /* stack */
-  .stack { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line-soft); border: 1px solid var(--line-soft); border-radius: 12px; overflow: hidden; }
-  .stack div { background: var(--deep); padding: 22px 22px; }
-  .stack small { display: block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 6px; }
-  .stack b { font-weight: 600; font-size: 16.5px; }
-
-  /* footer */
-  .closing { text-align: center; padding: 110px 0; position: relative; overflow: hidden; }
-  .closing::before {
-    content: ""; position: absolute; left: 50%; top: 50%; width: 900px; height: 500px; transform: translate(-50%, -50%);
-    background: radial-gradient(closest-side, rgba(236,111,152,.13), transparent 70%);
+  /* pętla z plakatu */
+  .orbit { grid-column: 8 / span 5; position: relative; width: 100%; max-width: 380px; aspect-ratio: 1; justify-self: center; margin-bottom: var(--s-7); container-type: inline-size; }
+  .orbit-ring { position: absolute; inset: 9%; }
+  .orbit-ring svg { width: 100%; height: 100%; overflow: visible; animation: spin 140s linear infinite; }
+  .orbit-ring circle { fill: none; stroke: var(--pink); stroke-width: 1.3; stroke-dasharray: 0.1 3.4; stroke-linecap: round; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .orbit-img { position: absolute; inset: 21%; border-radius: 50%; overflow: hidden; border: 3px solid var(--pink); box-shadow: 0 0 0 12px rgba(236, 111, 152, 0.10); }
+  .orbit-img img { width: 100%; height: 100%; object-fit: cover; }
+  .orbit ol { list-style: none; margin: 0; padding: 0; }
+  .orbit .n {
+    position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+    transform: rotate(var(--a)) translateX(41cqw) rotate(calc(-1 * var(--a)));
+    display: grid; place-items: center; border-radius: 50%; text-decoration: none;
+    background: var(--pink); color: var(--white); font-weight: 800; font-size: 1.125rem;
+    box-shadow: 0 0 0 6px var(--navy);
+    transition: background 0.2s, color 0.2s;
   }
-  .closing .wrap { position: relative; }
-  .closing img { width: 84px; height: 84px; border-radius: 18px; margin-bottom: 22px; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
-  .closing .sub { margin: 0 auto 32px; }
-  .closing .cta { justify-content: center; }
-  footer { border-top: 1px solid var(--line-soft); padding: 28px 0 40px; color: var(--ink-faint); font-size: 14px; }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between; }
-  .note { max-width: 46em; }
+  .orbit .n span { position: absolute; white-space: nowrap; font-size: var(--t-sm); font-weight: 700; color: var(--on-navy); pointer-events: none; }
+  .orbit .n span.r { left: calc(100% + 14px); }
+  .orbit .n span.l { right: calc(100% + 14px); }
+  .orbit .n:hover, .orbit .n:focus-visible { background: var(--white); color: var(--navy); }
 
-  @media (max-width: 980px) {
-    .hero .wrap, .split { grid-template-columns: minmax(0, 1fr); gap: 48px; }
-    .modules, .roles { grid-template-columns: 1fr; }
-    .stack { grid-template-columns: repeat(2, 1fr); }
-    .loop { grid-template-columns: 1fr; gap: 28px; }
-    .step { display: grid; grid-template-columns: 46px 1fr; column-gap: 18px; padding: 0; }
-    .step .dot { margin: 0; grid-row: span 2; }
-    .step:not(:last-child)::after { left: 22px; top: 46px; bottom: -28px; right: auto; width: 2px; height: auto;
-      background: repeating-linear-gradient(180deg, var(--pink) 0 6px, transparent 6px 12px); }
-    .nav nav { display: none; }
-  }
-  @media (max-width: 560px) {
-    body { font-size: 16px; }
-    .wrap { padding: 0 20px; }
-    .hero { padding: 56px 0 64px; }
-    section { padding: 68px 0; }
-    .viewer-body { grid-template-columns: minmax(0, 1fr); }
-    .scan { min-height: 0; aspect-ratio: 1 / 1; }
-    .viewer-top .hide-sm { display: none; }
-    .panel { border-left: 0; border-top: 1px solid var(--line); }
-    .stack { grid-template-columns: 1fr; }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .pulse { animation: pulse 3.2s ease-in-out infinite; transform-origin: 228px 196px; }
-    @keyframes pulse { 50% { opacity: .55; } }
-  }
+  .wave { display: block; width: 100%; height: clamp(56px, 9vw, 140px); overflow: visible; }
+  .wave path, .blush-wave path { stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
 
-  /* demo video */
-  .demo-video { position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
-  .demo-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
+  /* ---------- sekcje ---------- */
+  .sec { padding: var(--s-9) 0; position: relative; }
+  .sec-head { margin-bottom: var(--s-7); }
+  .sec-head h2 { grid-column: 1 / span 9; }
+  .sec-head .lede { grid-column: 1 / span 7; margin: var(--s-5) 0 0; }
+
+  /* panel granatowy z falistą krawędzią (jak na slajdach) */
+  .split { position: relative; overflow: hidden; }
+  .split .grid { position: relative; z-index: 1; align-items: center; min-height: 680px; }
+  .split-panel { position: absolute; top: 0; bottom: 0; width: 48%; color: var(--navy); }
+  .split-panel.right { right: 0; }
+  .split-panel.left { left: 0; }
+  .split-panel svg { width: 100%; height: 100%; }
+  .split-text { grid-column: 1 / span 6; padding: var(--s-9) 0; }
+  .split-art { grid-column: 9 / span 4; display: flex; flex-direction: column; align-items: center; color: var(--on-navy); padding: var(--s-8) 0; }
+  .split.rev .split-text { grid-column: 7 / span 6; order: 2; }
+  .split.rev .split-art { grid-column: 1 / span 4; order: 1; }
+
+  /* problem */
+  .problem .split-text > p { font-size: var(--t-lg); color: var(--ink-soft); max-width: 31em; }
+  .swap { list-style: none; padding: 0; margin: var(--s-7) 0 0; }
+  .swap li { padding: var(--s-4) 0; border-top: 2px solid var(--rule); font-size: var(--t-lg); line-height: 1.4; }
+  .swap li:last-child { border-bottom: 2px solid var(--rule); }
+  .swap .fix { white-space: normal; }
+  .swap .fix del { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--pink-deep); transition: text-decoration-color 0.4s var(--ease) var(--d, 0s); }
+  .swap .fix del::after { display: none; }
+  html.js .swap .fix:not(.on) del { text-decoration-color: transparent; }
+  .swap .fix ins { display: block; margin: var(--s-1) 0 0; font-weight: 800; }
+  .swap-head { display: flex; justify-content: space-between; font: 500 var(--t-xs)/1.4 var(--mono); color: var(--muted); margin: var(--s-7) 0 var(--s-2); }
+  .swap-head + .swap { margin-top: 0; }
+  .swap-head b { color: var(--pink-text); font-weight: 500; }
+
+  /* stos przekrojów do przewijania */
+  .slicer { width: 100%; max-width: 440px; margin: 0; }
+  .slicer svg { width: 100%; height: auto; touch-action: none; cursor: ns-resize; }
+  .slicer .ln { fill: none; stroke: #8EA0C8; stroke-width: 0.9; opacity: 0.55; }
+  .slicer .ln.les { stroke: var(--pink); opacity: 0.9; }
+  .slicer .face { fill: #22385C; stroke: var(--on-navy); stroke-width: 1.5; }
+  .slicer .face.les { stroke: var(--pink); }
+  .slicer .anat { fill: none; stroke: #8EA0C8; stroke-width: 1.2; }
+  .slicer .lesion-dot { fill: rgba(236, 111, 152, 0.35); stroke: var(--pink); stroke-width: 2; }
+  .slicer-read { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-4); margin: var(--s-4) 0 var(--s-3); color: var(--on-navy-soft); font-size: var(--t-sm); }
+  .slicer-read b { font-size: var(--t-xl); color: var(--on-navy); font-weight: 800; letter-spacing: -0.02em; }
+  .sl-s { font-weight: 700; color: var(--on-navy-soft); }
+  .sl-s.on { color: var(--pink); }
+  .range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer; margin: 0; }
+  .range::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, #3A4F75 var(--a, 43%), var(--pink) var(--a, 43%), var(--pink) var(--b, 56%), #3A4F75 var(--b, 56%)); }
+  .range::-moz-range-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, #3A4F75 var(--a, 43%), var(--pink) var(--a, 43%), var(--pink) var(--b, 56%), #3A4F75 var(--b, 56%)); }
+  .range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: var(--white); border: 4px solid var(--pink); }
+  .range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--white); border: 4px solid var(--pink); }
+  .range:focus-visible { outline: 3px solid var(--pink); outline-offset: 4px; }
+  .art-cap { margin: var(--s-3) 0 0; font-size: var(--t-sm); color: var(--on-navy-soft); }
+
+  /* aplikacja + nagranie */
+  .app-sec { overflow: hidden; }
+  .app-stage { position: relative; }
+  .swoosh { position: absolute; left: 50%; width: 100vw; max-width: none; transform: translateX(-50%); top: 30%; height: 38%; color: var(--pink); z-index: 0; pointer-events: none; }
+  .screen {
+    position: relative; z-index: 1; margin: 0 auto; max-width: 1240px;
+    background: var(--navy); border-radius: var(--radius); padding: 10px;
+    box-shadow: 0 30px 80px -30px rgba(21, 39, 63, 0.55);
+  }
+  .screen-inner { position: relative; border-radius: 8px; overflow: hidden; aspect-ratio: 1920 / 969; background: var(--navy); }
+  .screen video { width: 100%; height: 100%; object-fit: cover; background: var(--navy); }
+  .playbtn {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: clamp(68px, 9vw, 112px); height: clamp(68px, 9vw, 112px);
+    border-radius: 50%; border: 0; background: var(--pink); cursor: pointer; display: grid; place-items: center;
+    transition: transform 0.25s var(--ease), box-shadow 0.4s, opacity 0.3s;
+  }
+  .playbtn::before { content: ""; width: 0; height: 0; border-left: 0.42em solid var(--white); border-top: 0.26em solid transparent; border-bottom: 0.26em solid transparent; font-size: clamp(56px, 7vw, 84px); margin-left: 0.08em; }
+  .playbtn:hover { transform: translate(-50%, -50%) scale(1.06); box-shadow: 0 0 0 14px rgba(236, 111, 152, 0.25); }
+  .hot { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--pink); color: var(--white); font: 800 0.875rem/30px var(--sans); text-align: center; box-shadow: 0 0 0 5px rgba(236, 111, 152, 0.3); transition: opacity 0.3s; }
+  .playing .hot, .playing .playbtn { opacity: 0; pointer-events: none; }
+  .callouts { list-style: none; padding: 0; margin: var(--s-6) auto 0; max-width: 1240px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-5); counter-reset: c; position: relative; z-index: 1; }
+  .callouts li { display: grid; grid-template-columns: 30px 1fr; gap: var(--s-3); font-weight: 600; line-height: 1.35; counter-increment: c; }
+  .callouts li::before { content: counter(c); width: 30px; height: 30px; border-radius: 50%; background: var(--pink); color: var(--white); font: 800 0.875rem/30px var(--sans); text-align: center; }
+  .film-note { text-align: center; margin: var(--s-6) 0 0; position: relative; z-index: 1; }
+
+  /* obraz */
+  .big { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-6); margin: var(--s-6) 0 var(--s-5); }
+  .big .v, .acc .v { font-size: var(--t-num); font-weight: 800; line-height: 0.85; letter-spacing: -0.05em; color: var(--pink-deep); }
+  .big .d { font-size: var(--t-lg); line-height: 1.45; }
+  .facts { list-style: none; padding: 0; margin: var(--s-6) 0 0; }
+  .facts li { display: grid; grid-template-columns: 8.5rem 1fr; gap: var(--s-4); padding: var(--s-3) 0; border-top: 2px solid var(--rule); }
+  .facts li:last-child { border-bottom: 2px solid var(--rule); }
+  .facts li > span:first-child { font-weight: 700; }
+  .facts li > span + span { color: var(--ink-soft); }
+
+  /* demo Dice */
+  .dice { width: 100%; max-width: 440px; margin: 0; }
+  .dice svg { width: 100%; height: auto; }
+  .dice .exp { fill: none; stroke: var(--on-navy); stroke-width: 2.5; stroke-dasharray: 7 5; }
+  .dice .mod { fill: rgba(236, 111, 152, 0.18); stroke: var(--pink); stroke-width: 2.5; }
+  .dice .both { fill: rgba(236, 111, 152, 0.6); }
+  .dice-read { display: flex; align-items: baseline; justify-content: space-between; margin: var(--s-4) 0 var(--s-3); }
+  .dice-read span { color: var(--on-navy-soft); font-size: var(--t-sm); }
+  .dice-read b { font-size: var(--t-2xl); font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+  .dice .range::-webkit-slider-runnable-track { background: #3A4F75; }
+  .dice .range::-moz-range-track { background: #3A4F75; }
+  .legend { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin: var(--s-4) 0 0; font-size: var(--t-sm); color: var(--on-navy-soft); }
+  .legend i { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: var(--s-2); border-top: 3px dashed var(--on-navy); }
+  .legend i.m { border-top: 3px solid var(--pink); }
+  .legend i.b { height: 10px; border: 0; background: rgba(236, 111, 152, 0.6); border-radius: 2px; }
+
+  /* opis */
+  .report-sec { padding-bottom: 0; }
+  .report-grid { align-items: start; }
+  .report { grid-column: 1 / span 5; background: var(--white); padding: var(--s-6); box-shadow: 0 18px 40px -24px rgba(21, 39, 63, 0.35); position: relative; z-index: 1; }
+  .report small { display: block; color: var(--muted); font-size: var(--t-sm); margin-bottom: var(--s-2); }
+  .report p { font-size: var(--t-lg); line-height: 1.75; margin: 0; }
+  .report mark { background: linear-gradient(transparent 62%, rgba(236, 111, 152, 0.38) 62%); color: inherit; padding: 0 1px; }
+  .form-side { grid-column: 7 / span 6; position: relative; z-index: 1; }
+  .fields { margin: 0; }
+  .seg { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--white); box-shadow: inset 0 0 0 2px var(--rule); margin-bottom: var(--s-4); }
+  .seg button { border: 0; background: transparent; font: 700 var(--t-sm)/1 var(--sans); color: var(--ink-soft); padding: 10px 18px; border-radius: 999px; cursor: pointer; transition: background 0.2s, color 0.2s; }
+  .seg button[aria-pressed="true"] { background: var(--navy); color: var(--white); }
+  .st-m { display: none; }
+  .fields.raw .st-v { display: none; }
+  .fields.raw .st-m { display: inline; }
+  .fields.raw .fix ins { display: none; }
+  .fields.raw .fix del { color: var(--ink); }
+  .fields.raw .fix del::after { transform: rotate(-3deg) scaleX(0); }
+  .fields.raw .field.flag { background: linear-gradient(90deg, rgba(236, 111, 152, 0.22), transparent 80%); }
+  .st-m.check { color: var(--pink-text); font-weight: 700; }
+  .st-m.prop { color: var(--muted); }
+  .field { display: grid; grid-template-columns: 11.5rem 1fr auto; gap: var(--s-4); align-items: baseline; padding: var(--s-3) var(--s-2); border-bottom: 2px solid var(--rule); }
+  .field dt { color: var(--ink-soft); font-size: var(--t-lg); }
+  .field dd { margin: 0; font-size: var(--t-lg); font-weight: 800; letter-spacing: -0.01em; }
+  .field dd.st { font: 500 var(--t-xs)/1.4 var(--mono); white-space: nowrap; }
+  .st.ok { color: var(--ok); }
+  .st.rule { color: var(--ink-soft); }
+  .st.human { color: var(--pink-text); }
+  .field.flag { background: linear-gradient(90deg, rgba(236, 111, 152, 0.14), transparent 80%); }
+  .field dd.soft { font-weight: 400; color: var(--muted); }
+
+  .blush { background: var(--blush); position: relative; margin-top: calc(-1 * var(--s-7)); padding: calc(var(--s-7) + var(--s-9)) 0 var(--s-9); }
+  .blush-wave { position: absolute; top: -1px; left: 0; width: 100%; height: clamp(40px, 6vw, 90px); color: var(--bg); }
+  .blush .grid { align-items: start; row-gap: var(--s-7); }
+  .acc { grid-column: 1 / span 5; }
+  .acc p { font-size: var(--t-lg); margin-top: var(--s-4); max-width: 18em; }
+  .methods { grid-column: 7 / span 6; }
+  .methods h3 { color: var(--pink-deep); margin-bottom: var(--s-3); }
+  .methods > p { font-size: var(--t-lg); }
+  .pipe { list-style: none; padding: 0; margin: var(--s-5) 0 0; counter-reset: p; }
+  .pipe li { display: grid; grid-template-columns: 32px 1fr; gap: var(--s-3); padding: var(--s-3) 0; border-top: 2px solid rgba(21, 39, 63, 0.12); counter-increment: p; }
+  .pipe li::before { content: counter(p); width: 26px; height: 26px; border-radius: 50%; background: var(--pink-deep); color: var(--white); font: 800 0.8125rem/26px var(--sans); text-align: center; margin-top: 2px; }
+  .pipe b { font-weight: 800; }
+  .local { font-size: var(--t-sm); color: var(--ink-soft); margin-top: var(--s-5); }
+
+  /* pętla */
+  .loop-grid { align-items: start; row-gap: var(--s-8); }
+  .queue-wrap { grid-column: 1 / span 6; }
+  .queue { width: 100%; border-collapse: collapse; }
+  .queue caption { text-align: left; font-weight: 800; font-size: var(--t-lg); padding-bottom: var(--s-3); }
+  .queue caption span { font: 500 var(--t-xs)/1 var(--mono); color: var(--muted); margin-left: var(--s-2); }
+  .queue th { text-align: left; font-size: var(--t-xs); font-weight: 600; color: var(--muted); padding: var(--s-2) var(--s-4) var(--s-2) 0; border-bottom: 2px solid var(--ink); }
+  .queue td { padding: var(--s-4) var(--s-4) var(--s-4) 0; border-bottom: 2px solid var(--rule); vertical-align: middle; }
+  .queue td:first-child { font: 500 var(--t-sm)/1 var(--mono); white-space: nowrap; }
+  .queue .u { width: 9rem; font-weight: 800; font-size: var(--t-lg); }
+  .queue .bar { display: block; height: 6px; border-radius: 6px; background: var(--rule); margin-top: var(--s-2); overflow: hidden; }
+  .queue .bar i { display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--pink-deep); border-radius: 6px; transform-origin: left; transition: transform 0.9s var(--ease) var(--d, 0s); }
+  html.js .queue:not(.on) .bar i { transform: scaleX(0); }
+  .queue .why { color: var(--ink-soft); }
+  .queue tbody tr { transition: background 0.2s; }
+  .queue tbody tr:hover { background: var(--blush); }
+  .queue-note { margin-top: var(--s-4); }
+  .steps { grid-column: 8 / span 5; list-style: none; margin: 0; padding: 0; position: relative; counter-reset: s; }
+  .steps li:not(:last-child)::after { content: ""; position: absolute; left: 21px; top: 52px; bottom: 6px; border-left: 3px dotted var(--pink); }
+  .steps li { position: relative; display: grid; grid-template-columns: 46px 1fr; gap: var(--s-5); padding-bottom: var(--s-6); counter-increment: s; }
+  .steps li:last-child { padding-bottom: 0; }
+  .steps li::before { content: counter(s); width: 46px; height: 46px; border-radius: 50%; background: var(--pink); color: var(--white); display: grid; place-items: center; font-weight: 800; font-size: 1.125rem; box-shadow: 0 0 0 6px var(--bg); position: relative; z-index: 1; }
+  .steps h3 { font-size: var(--t-lg); margin: 10px 0 var(--s-1); }
+  .steps p { color: var(--ink-soft); margin: 0; }
+
+  /* wersje */
+  .navy { background: var(--navy); color: var(--on-navy); }
+  .gate-sec { padding: var(--s-8) 0; }
+  .gate-sec h2 { grid-column: 1 / span 9; }
+  .gate-sec .grid + .grid { margin-top: var(--s-7); align-items: start; row-gap: var(--s-7); }
+  .gate { grid-column: 1 / span 5; }
+  .gate h3, .registry h3 { font-size: var(--t-lg); margin-bottom: var(--s-4); }
+  .gate ul { list-style: none; padding: 0; margin: 0; }
+  .gate li { display: flex; gap: var(--s-4); align-items: baseline; padding: var(--s-4) 0; border-top: 1px solid var(--navy-line); font-size: var(--t-lg); font-weight: 600; }
+  .gate li:last-child { border-bottom: 1px solid var(--navy-line); }
+  .tick { width: 1.1em; height: 1.1em; flex: none; transform: translateY(0.16em); overflow: visible; }
+  .tick path { fill: none; stroke: var(--mint); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 0.5s var(--ease) var(--d, 0s); }
+  html.js .tick:not(.on) path { stroke-dashoffset: 1; }
+  .gate .then { color: var(--on-navy-soft); margin-top: var(--s-5); }
+  .registry { grid-column: 7 / span 6; }
+  .reg { width: 100%; border-collapse: collapse; }
+  .reg td { padding: var(--s-4) var(--s-4) var(--s-4) 0; border-top: 1px solid var(--navy-line); vertical-align: baseline; }
+  .reg tr:last-child td { border-bottom: 1px solid var(--navy-line); }
+  .reg td:first-child { font-weight: 800; font-size: var(--t-lg); white-space: nowrap; }
+  .reg td:last-child { text-align: right; padding-right: 0; color: var(--on-navy-soft); font-size: var(--t-sm); }
+  .reg .status { font-family: var(--mono); font-size: var(--t-xs); white-space: nowrap; color: var(--on-navy-soft); }
+  .reg .prod .status { color: var(--mint); }
+  .reg .cand .status { color: var(--pink); }
+  .reg-notes { margin-top: var(--s-5); font-size: var(--t-sm); color: var(--on-navy-soft); }
+
+  /* wdrożenie */
+  .stack { grid-column: 1 / span 7; margin: 0; }
+  .stack div { display: grid; grid-template-columns: 10rem 1fr; gap: var(--s-4); padding: var(--s-3) 0; border-top: 2px solid var(--rule); }
+  .stack div:last-child { border-bottom: 2px solid var(--rule); }
+  .stack dt { font-weight: 700; }
+  .stack dd { margin: 0; color: var(--ink-soft); }
+  .roles { grid-column: 9 / span 4; }
+  .roles h3 { font-size: var(--t-lg); margin-bottom: var(--s-3); }
+  .roles dl { margin: 0; }
+  .roles div { padding: var(--s-3) 0; border-top: 2px solid var(--rule); }
+  .roles div:last-child { border-bottom: 2px solid var(--rule); }
+  .roles dt { font-weight: 800; color: var(--pink-deep); }
+  .roles dd { margin: var(--s-1) 0 0; color: var(--ink-soft); font-size: var(--t-sm); }
+
+  /* stopka */
+  .foot { background: var(--navy); color: var(--on-navy); padding: var(--s-8) 0 var(--s-6); }
+  .foot .grid { row-gap: var(--s-7); align-items: start; }
+  .foot-brand { grid-column: 1 / span 5; }
+  .foot-brand .brand { font-size: 2.5rem; gap: var(--s-4); }
+  .foot-brand .brand img { width: 56px; height: 56px; border-radius: 10px; }
+  .foot-brand p { color: var(--on-navy-soft); margin-top: var(--s-4); }
+  .foot-team { grid-column: 7 / span 3; }
+  .foot-team h3, .foot-event h3 { font-size: var(--t-sm); color: var(--pink); margin-bottom: var(--s-3); letter-spacing: 0; font-weight: 700; }
+  .foot-team ul { list-style: none; padding: 0; margin: 0 0 var(--s-4); font-weight: 700; line-height: 1.8; }
+  .foot-team p, .foot-event p { color: var(--on-navy-soft); font-size: var(--t-sm); }
+  .foot-team p b, .foot-event p b { color: var(--on-navy); }
+  .foot-event { grid-column: 10 / span 3; }
+  .foot-base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-3); margin-top: var(--s-8); padding-top: var(--s-4); border-top: 1px solid var(--navy-line); font-size: var(--t-xs); color: var(--on-navy-soft); }
+  .foot-base a { color: var(--on-navy); }
+
+  /* ---------- responsywność ---------- */
+  @media (max-width: 1180px) {
+    .orbit .n span { display: none; }
+  }
+  @media (max-width: 1080px) {
+    .callouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 900px) {
+    .hero-text, .orbit, .sec-head h2, .sec-head .lede, .split-text, .split-art, .split.rev .split-text, .split.rev .split-art,
+    .report, .form-side, .acc, .methods, .queue-wrap, .steps, .gate-sec h2, .gate, .registry, .stack, .roles, .foot-brand, .foot-team, .foot-event { grid-column: 1 / -1; }
+    .hero { padding-top: var(--s-7); }
+    .hero-text { padding-bottom: var(--s-6); }
+    .orbit { max-width: 340px; margin-bottom: var(--s-6); }
+    .split .grid { min-height: 0; }
+    .split-panel { display: none; }
+    .split-text { padding: var(--s-8) 0 var(--s-6); }
+    .split-art { background: var(--navy); margin: 0 calc(-1 * var(--pad)); padding: var(--s-8) var(--pad); }
+    .split.rev .split-text { order: 1; }
+    .split.rev .split-art { order: 2; }
+    .form-side { margin-top: var(--s-6); }
+    .roles { margin-top: var(--s-6); }
+    .sec { padding: var(--s-8) 0; }
+  }
+  @media (max-width: 600px) {
+    body { font-size: 1rem; }
+    .top .wrap { gap: var(--s-4); }
+    .toc { gap: var(--s-4); font-size: var(--t-xs); }
+    .top .brand span { display: none; }
+    .swoosh { display: none; }
+    .callouts { grid-template-columns: 1fr; }
+    .queue .why, .queue th:last-child { display: none; }
+    .field { grid-template-columns: 1fr auto; row-gap: 0; }
+    .field dt { grid-column: 1 / -1; font-size: var(--t-sm); }
+    .facts li, .stack div { grid-template-columns: 1fr; gap: 0; }
+    .report { padding: var(--s-5); }
+    .hot { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
 </style>
 </head>
 <body>
+<a class="skip" href="#tresc">Przejdź do treści</a>
 
-<header class="nav">
+<header class="top">
   <div class="wrap">
-    <a class="brand" href="#"><img src="logo.png" alt="">MARIA</a>
-    <nav>
-      <a href="#film">Demo</a>
-      <a href="#moduly">Moduły</a>
-      <a href="#petla">Pętla uczenia</a>
-      <a href="#modele">Wersje modeli</a>
-      <a href="#technologie">Technologie</a>
+    <a class="brand" href="#" aria-label="MARIA, na górę strony"><img src="logo.png" alt=""><span>MARIA</span></a>
+    <nav class="toc" aria-label="Sekcje strony">
+      <a href="#problem">Problem</a>
+      <a href="#film">Aplikacja</a>
+      <a href="#obraz">Obraz</a>
+      <a href="#opis">Opis</a>
+      <a href="#petla">Pętla</a>
+      <a href="#wdrozenie">Wdrożenie</a>
     </nav>
   </div>
 </header>
 
-<main>
-  <!-- hero -->
-  <section class="hero">
+<main id="tresc">
+
+  <!-- ============ hero ============ -->
+  <section class="hero" aria-labelledby="h1">
     <div class="wrap">
-      <div>
-        <span class="eyebrow">MRI piersi · BI-RADS · human-in-the-loop</span>
-        <h1>Model proponuje.<br><em>Radiolog decyduje.</em><br>System się uczy.</h1>
-        <p class="lead">MARIA zaznacza zmiany w badaniu MRI piersi i wyciąga dane BI-RADS z opisu radiologicznego. Radiolog sprawdza i poprawia wynik, a każda poprawka staje się etykietą, na której trenowana jest kolejna wersja modelu.</p>
-        <div class="cta">
-          <a class="btn btn-primary" href="#petla">Jak to działa</a>
-          <a class="btn btn-ghost" href="#moduly">Moduły systemu</a>
+      <div class="grid">
+        <div class="hero-text">
+          <p class="acro"><b>M</b>RI <b>A</b>utomated <b>R</b>adiology <b>I</b>mage <b>A</b>ssessment</p>
+          <h1 id="h1">
+            <span class="line">Model <span class="fix" style="--d:.6s"><del aria-hidden="true">diagnozuje</del> <ins>proponuje</ins></span>.</span>
+            <span class="line">Radiolog <span class="pk">decyduje</span>.</span>
+            <span class="line">Każda poprawka <span class="pk">uczy</span>.</span>
+          </h1>
+          <p class="lede">MARIA pomaga radiologom oceniać zmiany w MRI piersi. Model obrysowuje zmianę w 3D i wypełnia formularz BI-RADS z opisu badania. Radiolog sprawdza wynik, a jego poprawki uczą kolejne wersje modelu.</p>
+          <div class="hero-cta">
+            <a class="btn" href="#film"><span class="play" aria-hidden="true"></span>Zobacz aplikację</a>
+            <a class="link" href="#problem">Po co to wszystko</a>
+          </div>
+        </div>
+
+        <nav class="orbit" aria-label="Pętla uczenia w sześciu krokach">
+          <div class="orbit-ring" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="49"/></svg></div>
+          <div class="orbit-img"><img src="img/mri-lesion.jpg" alt="Przekrój MRI piersi z różowym obrysem zmiany zaznaczonym przez model" width="512" height="512"></div>
+          <ol>
+            <li><a class="n" href="#obraz" style="--a:-90deg">1<span class="r">Segmentacja i odczyt</span></a></li>
+            <li><a class="n" href="#film" style="--a:-30deg">2<span class="r">Weryfikacja</span></a></li>
+            <li><a class="n" href="#petla" style="--a:30deg">3<span class="r">Nowe etykiety</span></a></li>
+            <li><a class="n" href="#petla" style="--a:90deg">4<span class="r">Dotrenowanie</span></a></li>
+            <li><a class="n" href="#wersje" style="--a:150deg">5<span class="l">Ewaluacja</span></a></li>
+            <li><a class="n" href="#wersje" style="--a:210deg">6<span class="l">Wdrożenie</span></a></li>
+          </ol>
+        </nav>
+      </div>
+    </div>
+    <svg class="wave" viewBox="0 0 1440 140" preserveAspectRatio="none" aria-hidden="true" style="color:var(--bg);margin-bottom:-1px"><path fill="currentColor" d="M0 140 L0 118 C300 118 420 128 640 96 C900 58 1040 12 1440 10 L1440 140 Z"/></svg>
+  </section>
+
+  <!-- ============ problem ============ -->
+  <section class="split problem" id="problem" aria-labelledby="h-problem">
+    <div class="split-panel right" aria-hidden="true"><svg viewBox="0 0 600 1000" preserveAspectRatio="none"><path fill="currentColor" d="M90 0 C20 180 120 330 70 520 C20 720 140 860 110 1000 L600 1000 L600 0 Z"/></svg></div>
+    <div class="wrap">
+      <div class="grid">
+        <div class="split-text">
+          <h2 id="h-problem">Zmiana zajmuje 21 ze 160 przekrojów. <span class="kicker">Każdy z nich trzeba obrysować.</span></h2>
+          <p style="margin-top:var(--s-6)">Bez obrysu nie ma objętości zmiany, a obrys robi się ręcznie, przekrój po przekroju. Trwa to długo i dwie osoby zaznaczą tę samą zmianę trochę inaczej. Opis badania to z kolei wolny tekst, więc dane z niego trzeba przepisywać.</p>
+          <p class="swap-head"><span>dziś</span><b>z MARIĄ</b></p>
+          <ul class="swap" aria-label="Co zmienia MARIA">
+            <li><span class="fix light"><del><span class="sr">dziś: </span>obrys od zera na każdym przekroju</del><ins><span class="sr">z MARIĄ: </span>poprawka obrysu, który zaproponował model</ins></span></li>
+            <li><span class="fix light" style="--d:.15s"><del><span class="sr">dziś: </span>pomiar zależny od osoby</del><ins><span class="sr">z MARIĄ: </span>objętość i wymiary liczone z obrysu, zawsze tak samo</ins></span></li>
+            <li><span class="fix light" style="--d:.3s"><del><span class="sr">dziś: </span>przepisywanie danych z opisu</del><ins><span class="sr">z MARIĄ: </span>pola BI-RADS wypełnione do sprawdzenia</ins></span></li>
+          </ul>
+        </div>
+        <div class="split-art">
+          <figure class="slicer">
+            <svg id="slicer" viewBox="0 0 400 480" aria-hidden="true"></svg>
+            <div class="slicer-read" aria-live="polite"><span>przekrój <b id="sl-n" class="num">80</b> / 160</span><span id="sl-s" class="sl-s on">zmiana widoczna</span></div>
+            <label class="sr" for="sl-range">Przekrój badania, od 1 do 160</label>
+            <input class="range" type="range" id="sl-range" min="1" max="160" value="80">
+            <figcaption class="art-cap">Przewiń badanie: przeciągnij po stosie albo suwakiem. Na różowo przekroje, na których widać zmianę.</figcaption>
+          </figure>
         </div>
       </div>
+    </div>
+  </section>
 
-      <div class="viewer" role="img" aria-label="Podgląd ekranu weryfikacji: przekrój MRI z zaznaczoną zmianą i formularz danych z opisu">
-        <div class="viewer-top">
-          <b>Weryfikacja</b> · badanie #0007<span class="hide-sm"> · MR piersi z kontrastem</span>
-          <span class="pill">niepewność 0,31</span>
+  <!-- ============ aplikacja + nagranie ============ -->
+  <section class="sec app-sec" id="film" aria-labelledby="h-film">
+    <div class="wrap">
+      <div class="grid sec-head">
+        <h2 id="h-film">Ocena badania w aplikacji</h2>
+        <p class="lede">Radiolog widzi badanie w trzech płaszczyznach, obrys zaproponowany przez model i formularz wypełniony z opisu. Poprawia to, co trzeba, i zatwierdza.</p>
+      </div>
+      <div class="app-stage">
+        <svg class="swoosh" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M0 40 C360 10 620 60 900 110 C1120 150 1300 150 1440 120 L1440 190 C1280 215 1100 205 880 168 C600 120 340 80 0 112 Z"/></svg>
+        <figure class="screen" style="margin-top:0;margin-bottom:0">
+          <div class="screen-inner" id="player">
+            <video id="vid" playsinline preload="none" poster="demo-poster.jpg" aria-label="Nagranie: przegląd aplikacji MARIA">
+              <source src="demo.mp4" type="video/mp4">
+              Przeglądarka nie odtwarza wideo. <a href="demo.mp4">Pobierz nagranie</a>.
+            </video>
+            <span class="hot" style="left:4.5%;top:44%" aria-hidden="true">1</span>
+            <span class="hot" style="left:32%;top:56%" aria-hidden="true">2</span>
+            <span class="hot" style="left:60%;top:42%" aria-hidden="true">3</span>
+            <span class="hot" style="left:86%;top:30%" aria-hidden="true">4</span>
+            <button class="playbtn" type="button" id="play"><span class="sr">Odtwórz nagranie aplikacji</span></button>
+          </div>
+        </figure>
+        <ol class="callouts">
+          <li>Pędzel i gumka: radiolog poprawia obrys</li>
+          <li>Obrys zmiany do sprawdzenia</li>
+          <li>Ta sama zmiana w trzech płaszczyznach</li>
+          <li>Formularz BI-RADS wypełniony z opisu badania</li>
+        </ol>
+        <p class="film-note cap">Na pełnym ekranie, np. z prezentacji: <a class="link" href="demo/">maria.jlizak.com/demo</a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ obraz ============ -->
+  <section class="split rev" id="obraz" aria-labelledby="h-obraz">
+    <div class="split-panel left" aria-hidden="true"><svg viewBox="0 0 600 1000" preserveAspectRatio="none"><path fill="currentColor" d="M0 0 L520 0 C580 200 470 360 530 540 C590 730 480 860 510 1000 L0 1000 Z"/></svg></div>
+    <div class="wrap">
+      <div class="grid">
+        <div class="split-text">
+          <h2 id="h-obraz">Obrys w 3D, gotowy do poprawki</h2>
+          <div class="big">
+            <span class="v num" data-count="0.76" data-dec="2">0,76</span>
+            <span class="d">średni Dice<br>95% CI 0,73–0,79<br>mediana 0,84</span>
+          </div>
+          <p class="lede">Mediana wyższa od średniej znaczy, że w większości badań obrys modelu jest bliski obrysowi eksperta, a średnią zaniżają trudne przypadki. To właśnie one trafiają do radiologa jako pierwsze.</p>
+          <ul class="facts">
+            <li><span>Model</span><span>nnU-Net v2, uczony na publicznym zbiorze MAMA-MIA</span></li>
+            <li><span>Niepewność</span><span>rozbieżność pięciu modeli i entropia w obrębie zmiany, zapisywana z każdym wynikiem</span></li>
+            <li><span>Narzędzia</span><span>pędzel, pędzel do krawędzi, gumka, cofnij</span></li>
+            <li><span>Pomiary</span><span>objętość i wymiary liczone z obrysu zatwierdzonego przez lekarza</span></li>
+          </ul>
         </div>
-        <div class="viewer-body">
-          <div class="scan">
-            <svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <defs>
-                <radialGradient id="bl" cx="50%" cy="42%" r="60%">
-                  <stop offset="0" stop-color="#8a8a8a"/><stop offset=".55" stop-color="#4b4b4b"/><stop offset="1" stop-color="#151515"/>
-                </radialGradient>
-                <radialGradient id="les" cx="50%" cy="50%" r="50%">
-                  <stop offset="0" stop-color="#f2f2f2"/><stop offset="1" stop-color="#9a9a9a"/>
-                </radialGradient>
-                <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .09 0"/></filter>
-              </defs>
-              <!-- body wall + breasts, axial view -->
-              <path d="M20 330 Q40 250 70 175 Q105 95 175 120 Q200 132 200 150 Q200 132 225 120 Q295 95 330 175 Q360 250 380 330 Z" fill="url(#bl)"/>
-              <path d="M20 330 Q200 290 380 330 L380 400 L20 400 Z" fill="#262626"/>
-              <path d="M60 300 Q200 262 340 300" stroke="#6a6a6a" stroke-width="3" fill="none" opacity=".6"/>
-              <path d="M95 250 Q120 190 150 168 M118 270 Q140 215 175 190 M300 250 Q275 195 245 170 M280 270 Q262 222 228 196" stroke="#b0b0b0" stroke-width="1.6" fill="none" opacity=".35"/>
-              <circle cx="128" cy="206" r="5" fill="#d0d0d0" opacity=".55"/>
-              <circle cx="290" cy="232" r="4" fill="#d0d0d0" opacity=".45"/>
-              <!-- lesion -->
-              <path d="M214 178 Q226 166 238 176 Q252 172 252 188 Q262 198 250 208 Q250 222 234 218 Q222 228 214 214 Q200 210 206 196 Q198 184 214 178 Z" fill="url(#les)"/>
-              <path class="pulse" d="M211 174 Q226 160 240 172 Q257 168 256 187 Q268 199 254 210 Q254 227 235 222 Q221 233 211 217 Q195 212 202 196 Q193 181 211 174 Z" fill="rgba(236,111,152,.28)" stroke="#ec6f98" stroke-width="2.5"/>
-              <!-- crosshair -->
-              <path d="M228 20 V380 M20 196 H380" stroke="#ec6f98" stroke-width="1" opacity=".28"/>
-              <rect width="400" height="400" filter="url(#grain)"/>
+        <div class="split-art">
+          <figure class="dice">
+            <svg id="dice" viewBox="0 0 400 300" role="img" aria-labelledby="dice-desc">
+              <desc id="dice-desc">Dwa okręgi: przerywany obrys eksperta i różowy obrys modelu. Ich część wspólna jest ciemniejsza.</desc>
+              <defs><clipPath id="clip-exp"><circle cx="200" cy="150" r="80"/></clipPath></defs>
+              <circle class="exp" cx="200" cy="150" r="80"/>
+              <circle class="mod" id="d-mod" cx="230" cy="150" r="80"/>
+              <circle class="both" id="d-both" cx="230" cy="150" r="80" clip-path="url(#clip-exp)"/>
             </svg>
-            <div class="tag">Osiowa <span>· po kontraście · przekrój 42</span></div>
-          </div>
-          <div class="panel">
-            <h4>Dane z opisu <small>ekstrakcja</small></h4>
-            <div class="row"><span>BI-RADS</span><span class="ok">4 · potwierdzone</span></div>
-            <div class="row"><span>Lokalizacja</span><span class="ok">GZK prawej</span></div>
-            <div class="row"><span>Wymiar</span><span class="ok">14 mm</span></div>
-            <div class="row"><span>Kształt</span><span class="fix">nieregularny</span></div>
-            <div class="row"><span>Brzegi</span><span class="fix">spikularne</span></div>
-            <div class="row"><span>Krzywa</span><span class="ok">typ II</span></div>
-            <h4>Obraz a opis</h4>
-            <div class="row"><span>Wymiar z maski</span><span>15 mm</span></div>
-            <div class="row"><span>Zgodność</span><span class="ok">zgodne</span></div>
-          </div>
-        </div>
-        <div class="viewer-foot">
-          <span>Pędzel · Gumka · Cofnij</span>
-          <span class="fix">Maska poprawiona</span>
+            <div class="dice-read" aria-live="polite"><span>Dice w tym przykładzie</span><b id="d-val" class="num">0,76</b></div>
+            <label class="sr" for="d-range">Przesunięcie obrysu modelu względem obrysu eksperta</label>
+            <input class="range" type="range" id="d-range" min="0" max="160" value="30">
+            <div class="legend"><span><i></i>obrys eksperta</span><span><i class="m"></i>obrys modelu</span><span><i class="b"></i>część wspólna</span></div>
+            <figcaption class="art-cap">Dice = 2 × część wspólna ÷ suma pól obu obrysów. Przesuń obrys modelu i zobacz, jak zmienia się wynik.</figcaption>
+          </figure>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- demo video -->
-  <section id="film">
+  <!-- ============ opis ============ -->
+  <section class="sec report-sec" id="opis" aria-labelledby="h-opis">
     <div class="wrap">
-      <div class="head">
-        <span class="eyebrow">Demo</span>
-        <h2>MARIA w działaniu</h2>
-        <p class="sub">Krótki przegląd aplikacji: od wczytania badania, przez segmentację i ekstrakcję danych z opisu, po weryfikację przez radiologa.</p>
+      <div class="grid sec-head">
+        <h2 id="h-opis">Z opisu do formularza, z poprawkami na widoku</h2>
       </div>
-      <div class="demo-video">
-        <video id="demo-video" controls playsinline preload="metadata" poster="demo-poster.jpg">
-          <source src="demo.mp4" type="video/mp4">
-          Twoja przeglądarka nie obsługuje odtwarzania wideo. <a href="demo.mp4">Pobierz film</a>.
-        </video>
+      <div class="grid report-grid">
+        <div class="report">
+          <small>Przykładowy opis</small>
+          <p>Pierś <mark>lewa</mark>, <mark>godz. 2</mark>, 25 mm od brodawki: zmiana o wymiarach <mark>9 × 7 mm</mark>, <mark>owalna</mark>, o brzegach <mark>nieostrych</mark>. <mark>Bez mikrozwapnień</mark>. Kategoria <mark>BI-RADS 4A</mark>.</p>
+        </div>
+        <div class="form-side">
+          <div class="seg" role="group" aria-label="Widok formularza">
+            <button type="button" data-view="raw" aria-pressed="false">Wynik modelu</button>
+            <button type="button" data-view="ok" aria-pressed="true">Po weryfikacji</button>
+          </div>
+          <dl class="fields" id="fields" aria-label="Formularz wypełniony z opisu">
+            <div class="field"><dt>Strona</dt><dd>lewa</dd><dd class="st"><span class="st-v ok">potwierdzone</span><span class="st-m prop">propozycja</span></dd></div>
+            <div class="field"><dt>Położenie</dt><dd>godz. 2</dd><dd class="st"><span class="st-v ok">potwierdzone</span><span class="st-m prop">propozycja</span></dd></div>
+            <div class="field"><dt>Wymiary</dt><dd><span class="fix rule" style="--d:.1s"><del><span class="sr">model: </span>25 mm</del><ins><span class="sr">po regule: </span>9 × 7 mm</ins></span></dd><dd class="st"><span class="st-v rule">reguła</span><span class="st-m prop">propozycja</span></dd></div>
+            <div class="field"><dt>Kształt</dt><dd>owalny</dd><dd class="st"><span class="st-v ok">potwierdzone</span><span class="st-m prop">propozycja</span></dd></div>
+            <div class="field flag"><dt>Brzegi</dt><dd><span class="fix light" style="--d:.5s"><del><span class="sr">model: </span>gładkie</del><ins><span class="sr">poprawka radiologa: </span>nieostre</ins></span></dd><dd class="st"><span class="st-v human">radiolog</span><span class="st-m check">sprawdź</span></dd></div>
+            <div class="field"><dt>Mikrozwapnienia</dt><dd><span class="fix rule" style="--d:.3s"><del><span class="sr">model: </span>tak</del><ins><span class="sr">po regule: </span>nie</ins></span></dd><dd class="st"><span class="st-v rule">reguła</span><span class="st-m prop">propozycja</span></dd></div>
+            <div class="field"><dt>BI-RADS</dt><dd>4A</dd><dd class="st"><span class="st-v ok">potwierdzone</span><span class="st-m prop">propozycja</span></dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+    <div class="blush">
+      <svg class="blush-wave" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M0 0 L1440 0 L1440 20 C1180 70 900 30 640 60 C400 88 200 80 0 48 Z"/></svg>
+      <div class="wrap">
+        <div class="grid">
+          <div class="acc">
+            <span class="v num" data-count="82" data-dec="0" data-suffix="%">82%</span>
+            <p>poprawnie wyodrębnionych pól na prawdziwych opisach radiologicznych</p>
+          </div>
+          <div class="methods">
+            <h3>Jak to działa</h3>
+            <ol class="pipe">
+              <li><span><b>OCR</b> czyta zdjęcie wydruku albo bierze gotowy tekst.</span></li>
+              <li><span><b>Model językowy</b> dostaje kilka przykładów i zwraca pola w ustalonym formacie JSON.</span></li>
+              <li><span><b>Reguły w kodzie</b> łapią znane pomyłki: odległość od brodawki wzięta za wymiar, przeoczone „bez” przed cechą.</span></li>
+              <li><span><b>Radiolog</b> rozstrzyga pola, w których model i reguły się nie zgadzają.</span></li>
+            </ol>
+            <p class="local">Model językowy działa lokalnie, w szpitalu, na karcie z 6 GB pamięci. Opisy nie opuszczają szpitala.</p>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-
-  <!-- modules -->
-  <section id="moduly" class="band">
+  <!-- ============ pętla ============ -->
+  <section class="sec" id="petla" aria-labelledby="h-petla">
     <div class="wrap">
-      <div class="head">
-        <span class="eyebrow">Moduły</span>
-        <h2>Obraz i opis w jednym miejscu</h2>
-        <p class="sub">Radiolog ma przed sobą badanie, maskę zmiany i dane z opisu jednocześnie, więc rozbieżności widać od razu, np. inny wymiar w masce niż w opisie.</p>
+      <div class="grid sec-head">
+        <h2 id="h-petla">Każda poprawka wraca do modelu</h2>
+        <p class="lede">Radiolog nie przegląda badań w kolejności dodania. Najpierw widzi te, przy których model się waha, bo tam jedna poprawka uczy najwięcej.</p>
       </div>
-      <div class="modules">
-        <article class="card">
-          <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 10.5q2-3 5-1.5t2.5 4q-1 3-4.5 2.5t-3-5z" fill="currentColor" fill-opacity=".25"/></svg></div>
-          <h3>Segmentacja zmian</h3>
-          <p>Seria DICOM trafia do PACS, a model nnU-Net v2 zaznacza zmianę w 3D i ocenia, na ile jest pewny wyniku.</p>
-          <ul>
-            <li>Ensemble 5 foldów nnU-Net (3D)</li>
-            <li>Objętość i wymiary zmiany z maski</li>
-            <li>Poprawianie maski pędzlem i gumką</li>
-          </ul>
-        </article>
-        <article class="card">
-          <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg></div>
-          <h3>Dane z opisu badania</h3>
-          <p>Lokalny model językowy Bielik czyta opis (także ze skanu, po OCR) i wypełnia pola BI-RADS. Reguły wyłapują jego typowe błędy.</p>
-          <ul>
-            <li>Kategoria BI-RADS, wymiar, kształt, brzegi</li>
-            <li>Niepewność osobno dla każdego pola</li>
-            <li>Dane nie opuszczają szpitala</li>
-          </ul>
-        </article>
-        <article class="card">
-          <div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h6"/><path d="m15 17 2 2 4-4"/></svg></div>
-          <h3>Kolejka weryfikacji</h3>
-          <p>Najpierw trafiają do niej przypadki, przy których model jest najmniej pewny. Dzięki temu każda poprawka radiologa wnosi jak najwięcej do treningu.</p>
-          <ul>
-            <li>Active learning zamiast losowej kolejności</li>
-            <li>Przegląd zmiany: obraz, metryki i opis</li>
-            <li>Pełny dziennik: kto, co i kiedy zatwierdził</li>
-          </ul>
-        </article>
+      <div class="grid loop-grid">
+        <div class="queue-wrap">
+          <table class="queue" id="queue">
+            <caption>Kolejka radiologa <span>przykładowe dane</span></caption>
+            <thead><tr><th scope="col">Badanie</th><th scope="col">Niepewność</th><th scope="col">Dlaczego tutaj</th></tr></thead>
+            <tbody>
+              <tr><td>#0031</td><td class="u num">0,62<span class="bar"><i style="--v:.62"></i></span></td><td class="why">brzegi: model i reguły się różnią</td></tr>
+              <tr><td>#0042</td><td class="u num">0,41<span class="bar"><i style="--v:.41;--d:.1s"></i></span></td><td class="why">obrys: pięć modeli się nie zgadza</td></tr>
+              <tr><td>#0007</td><td class="u num">0,23<span class="bar"><i style="--v:.23;--d:.2s"></i></span></td><td class="why">wymiar z obrysu inny niż w opisie</td></tr>
+              <tr><td>#0052</td><td class="u num">0,06<span class="bar"><i style="--v:.06;--d:.3s"></i></span></td><td class="why">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ol class="steps">
+          <li><div><h3>Kolejka</h3><p>Badania ułożone od najmniej pewnych wyników.</p></div></li>
+          <li><div><h3>Poprawka</h3><p>Radiolog poprawia obrys pędzlem i pola formularza, albo zatwierdza je bez zmian.</p></div></li>
+          <li><div><h3>Para do nauki</h3><p>Wynik modelu i wynik zatwierdzony zapisują się razem, w jednym wierszu bazy.</p></div></li>
+          <li><div><h3>Dotrenowanie</h3><p>Po zebraniu progu poprawek, gdy system nie analizuje badań, na przykład nocą.</p></div></li>
+        </ol>
       </div>
     </div>
   </section>
 
-  <!-- loop -->
-  <section id="petla">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow">Pętla uczenia</span>
-        <h2>Każda poprawka to nowa etykieta</h2>
-        <p class="sub">Wynik modelu i poprawka radiologa są zapisywane razem jako para. Z takich par powstają dane do kolejnego treningu.</p>
-      </div>
-      <div class="loop">
-        <div class="step"><div class="dot">1</div><div><h3>Predykcja</h3><p>Model tworzy maskę lub wypełnia pola i liczy niepewność.</p></div></div>
-        <div class="step"><div class="dot">2</div><div><h3>Kolejka</h3><p>Najmniej pewne przypadki trafiają na początek kolejki.</p></div></div>
-        <div class="step"><div class="dot">3</div><div><h3>Weryfikacja</h3><p>Radiolog zatwierdza wynik albo go poprawia.</p></div></div>
-        <div class="step"><div class="dot">4</div><div><h3>Trening</h3><p>Po zebraniu progu poprawek model jest dotrenowywany. Przebieg zapisuje MLflow.</p></div></div>
-        <div class="step"><div class="dot">5</div><div><h3>Bramka jakości</h3><p>Nowa wersja przechodzi dalej tylko wtedy, gdy wypada lepiej na zamrożonym zbiorze testowym.</p></div></div>
-      </div>
-      <div class="back">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
-        Zatwierdzona wersja zaczyna robić predykcje i pętla zaczyna się od nowa, a model z każdym obrotem lepiej zna dane danego szpitala.
-      </div>
-    </div>
-  </section>
-
-  <!-- gate / registry -->
-  <section id="modele" class="band">
-    <div class="wrap split">
-      <div>
-        <span class="eyebrow">Wersje modeli</span>
-        <h2>Bez automatycznej podmiany modelu</h2>
-        <p class="sub">W medycynie nowy model nie trafia do użytku sam. Trening może tylko zaproponować wersję, a decyzję podejmuje człowiek.</p>
-        <ul class="checks">
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg><span><b>Zamrożony zbiór testowy</b>Nigdy nie trafia do treningu. Wersje porównuje się na nim metrykami Dice, HD95 oraz precyzją i czułością dla każdego pola.</span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg><span><b>Zatwierdzenie przez administratora</b>Wersja, która przeszła bramkę, czeka jako <span class="mono">@challenger</span>. Dopiero po decyzji administratora dostaje <span class="mono">@champion</span>.</span></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m5 12 5 5 9-10"/></svg><span><b>Powrót jednym kliknięciem</b>Każda wersja zostaje w rejestrze MLflow, więc powrót do poprzedniej to tylko przeniesienie aliasu.</span></li>
-        </ul>
-      </div>
-      <div class="registry" aria-label="Przykładowy rejestr wersji modelu segmentacji">
-        <div class="rh">Segmentacja · rejestr wersji <small>przykład</small></div>
-        <div class="ver"><b>wersja 4</b><span class="alias chall">@challenger</span><span class="act go">Zatwierdź</span></div>
-        <div class="ver"><b>wersja 3</b><span class="alias champ">@champion</span><span class="act">w produkcji</span></div>
-        <div class="ver"><b>wersja 2</b><span class="alias rej">odrzucona</span><span class="act">bramka niespełniona</span></div>
-        <div class="ver"><b>wersja 1</b><span class="alias arch">archiwalna</span><span class="act">Przywróć</span></div>
-        <div class="ver"><b>bazowa</b><span class="alias arch">archiwalna</span><span class="act">MAMA-MIA</span></div>
+  <!-- ============ wersje ============ -->
+  <section class="navy" id="wersje" aria-labelledby="h-wersje">
+    <svg class="wave" viewBox="0 0 1440 140" preserveAspectRatio="none" aria-hidden="true" style="color:var(--bg);margin-top:-1px"><path fill="currentColor" d="M0 0 L1440 0 L1440 130 C1040 128 900 82 640 44 C420 12 300 22 0 22 Z"/></svg>
+    <div class="gate-sec">
+      <div class="wrap">
+        <div class="grid">
+          <h2 id="h-wersje">Nowa wersja nie trafia do szpitala <span class="pk">sama</span></h2>
+        </div>
+        <div class="grid">
+          <div class="gate">
+            <h3>Ewaluacja: trzy warunki</h3>
+            <ul>
+              <li><svg class="tick" viewBox="0 0 20 20" aria-hidden="true"><path pathLength="1" d="M3 11 L8 15.5 L17 4"/></svg>Lepsza na szpitalnym zbiorze testowym</li>
+              <li><svg class="tick" viewBox="0 0 20 20" aria-hidden="true" style="--d:.2s"><path pathLength="1" d="M3 11 L8 15.5 L17 4"/></svg>Nie gorsza na zbiorze testowym MAMA-MIA</li>
+              <li><svg class="tick" viewBox="0 0 20 20" aria-hidden="true" style="--d:.4s"><path pathLength="1" d="M3 11 L8 15.5 L17 4"/></svg>Bez dużego spadku na pojedynczym badaniu</li>
+            </ul>
+            <p class="then">Dice i HD95 liczone na zamrożonym zbiorze testowym, który nigdy nie trafia do treningu. Spełnienie warunków daje tylko status kandydata.</p>
+          </div>
+          <div class="registry">
+            <h3>Wdrożenie: decyduje człowiek</h3>
+            <table class="reg">
+              <caption class="sr">Przykładowy rejestr wersji modelu segmentacji</caption>
+              <tbody>
+                <tr class="cand"><td>wersja N+1</td><td class="status">@candidate</td><td>czeka na decyzję</td></tr>
+                <tr class="prod"><td>wersja N</td><td class="status">@production</td><td>zatwierdził administrator</td></tr>
+                <tr><td>wersja N−1</td><td class="status">archiwalna</td><td>można przywrócić</td></tr>
+                <tr><td><span class="fix" style="--d:.3s"><del>wersja N−2</del></span></td><td class="status">odrzucona</td><td>zostaje w rejestrze</td></tr>
+              </tbody>
+            </table>
+            <p class="reg-notes">Nowa wersja działa od następnego badania, bez restartu. Starą można przywrócić, nic nie jest kasowane.</p>
+          </div>
+        </div>
       </div>
     </div>
+    <svg class="wave" viewBox="0 0 1440 140" preserveAspectRatio="none" aria-hidden="true" style="color:var(--bg);margin-bottom:-1px"><path fill="currentColor" d="M0 140 L0 118 C300 118 420 128 640 96 C900 58 1040 12 1440 10 L1440 140 Z"/></svg>
   </section>
 
-  <!-- roles -->
-  <section>
+  <!-- ============ wdrożenie ============ -->
+  <section class="sec" id="wdrozenie" aria-labelledby="h-wdrozenie" style="padding-top:var(--s-8)">
     <div class="wrap">
-      <div class="head">
-        <span class="eyebrow">Dla kogo</span>
-        <h2>Trzy role, każda widzi swoje ekrany</h2>
+      <div class="grid sec-head">
+        <h2 id="h-wdrozenie">Cały system działa w szpitalu</h2>
+        <p class="lede">Wszystkie usługi, łącznie z modelem językowym, działają w kontenerach Docker na infrastrukturze szpitala. O pacjentce interfejs pokazuje tylko identyfikator i wiek.</p>
       </div>
-      <div class="roles">
-        <div class="role"><h3>Radiolog</h3><p>Dodaje badania i opisy, przegląda kolejkę i poprawia maski oraz pola BI-RADS.</p></div>
-        <div class="role"><h3>Badacz</h3><p>Przegląda wyniki, metryki modeli i ich zmiany między wersjami.</p></div>
-        <div class="role"><h3>Administrator</h3><p>Zarządza kontami, zatwierdza i wycofuje wersje modeli, ma wgląd w dziennik zdarzeń i stan systemu.</p></div>
+      <div class="grid">
+        <dl class="stack">
+          <div><dt>Segmentacja</dt><dd>nnU-Net v2</dd></div>
+          <div><dt>Opisy</dt><dd>OCR, lokalny model językowy, reguły w kodzie</dd></div>
+          <div><dt>Przeglądarka</dt><dd>React i Cornerstone3D, własny viewer z edycją obrysu</dd></div>
+          <div><dt>Backend</dt><dd>Django REST Framework, dziennik zdarzeń</dd></div>
+          <div><dt>Zadania</dt><dd>Celery i Redis, osobne kolejki dla obrazu, opisów i treningu</dd></div>
+          <div><dt>Rejestr wersji</dt><dd>PostgreSQL i MinIO</dd></div>
+          <div><dt>PACS</dt><dd>Orthanc (DICOMweb)</dd></div>
+        </dl>
+        <div class="roles">
+          <h3>Kto co widzi</h3>
+          <dl>
+            <div><dt>Radiolog</dt><dd>dodaje badania i opisy, weryfikuje obrysy i formularze</dd></div>
+            <div><dt>Badacz</dt><dd>przegląda wyniki i metryki kolejnych wersji modeli</dd></div>
+            <div><dt>Administrator</dt><dd>konta, decyzje o wersjach, dziennik zdarzeń, stan systemu</dd></div>
+          </dl>
+        </div>
       </div>
-    </div>
-  </section>
-
-  <!-- stack -->
-  <section id="technologie" class="band">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow">Technologie</span>
-        <h2>Cały system działa lokalnie</h2>
-        <p class="sub">Wszystkie usługi działają w kontenerach Docker w infrastrukturze szpitala, łącznie z modelem językowym.</p>
-      </div>
-      <div class="stack">
-        <div><small>Segmentacja</small><b>nnU-Net v2</b></div>
-        <div><small>Opisy</small><b>Bielik-7B + reguły</b></div>
-        <div><small>MLOps</small><b>MLflow Registry</b></div>
-        <div><small>Przeglądarka</small><b>React + Cornerstone3D</b></div>
-        <div><small>Backend</small><b>Django REST</b></div>
-        <div><small>Zadania</small><b>Celery + Redis</b></div>
-        <div><small>PACS</small><b>Orthanc (DICOMweb)</b></div>
-        <div><small>Dane</small><b>PostgreSQL + MinIO</b></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- closing -->
-  <section class="closing">
-    <div class="wrap">
-      <img src="logo.png" alt="Logo MARIA">
-      <h2>MARIA</h2>
-      <p class="sub">Projekt zespołowy (ZPI) i część szerszego planu badawczego: od ustrukturyzowanych opisów, przez segmentację obrazu, po pracę nad minimalizacją marginesów chirurgicznych.</p>
-      <div class="cta"><a class="btn btn-ghost" href="#">Wróć na górę</a></div>
     </div>
   </section>
 </main>
 
-<footer>
+<footer class="foot">
   <div class="wrap">
-    <span>© 2026 Zespół MARIA</span>
-    <span class="note">Projekt badawczy. MARIA nie jest wyrobem medycznym, a jej wyniki nie zastępują diagnozy lekarza. Dane w podglądach są przykładowe.</span>
+    <div class="grid">
+      <div class="foot-brand">
+        <a class="brand" href="#"><img src="logo.png" alt=""><span>MARIA</span></a>
+        <p><b class="pk">M</b>RI <b class="pk">A</b>utomated <b class="pk">R</b>adiology <b class="pk">I</b>mage <b class="pk">A</b>ssessment. Projekt zespołowy i pierwszy krok szerszego planu badawczego: od ustrukturyzowanych opisów, przez segmentację obrazu, po pracę nad marginesami chirurgicznymi.</p>
+      </div>
+      <div class="foot-team">
+        <h3>Zespół</h3>
+        <ul>
+          <li>Kacper Janiszewski</li>
+          <li>Jeremiasz Lizak</li>
+          <li>Patrycja Gibek</li>
+          <li>Kacper Klasen</li>
+        </ul>
+        <p>Opiekun: <b>dr inż. Natalia Piórkowska</b></p>
+      </div>
+      <div class="foot-event">
+        <h3>ZPI Day 2026</h3>
+        <p><b>Projekt nr 26</b><br>Politechnika Wrocławska</p>
+      </div>
+    </div>
+    <div class="foot-base">
+      <span>Aplikacja powstała do celów badawczych. MARIA nie jest wyrobem medycznym, a jej wyniki nie zastępują diagnozy lekarza.</span>
+      <a href="#">Na górę ↑</a>
+    </div>
   </div>
 </footer>
 
+<script>
+(function () {
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var hasIO = 'IntersectionObserver' in window;
+
+  // poprawki i odhaczenia pojawiają się, gdy wejdą w widok
+  var marks = document.querySelectorAll('.fix, .tick, .queue');
+  if (reduce || !hasIO) {
+    marks.forEach(function (el) { el.classList.add('on'); });
+  } else {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '0px 0px -10% 0px', threshold: 0.5 });
+    marks.forEach(function (el) { io.observe(el); });
+  }
+
+  // duże liczby odliczają się raz
+  if (!reduce && hasIO) {
+    var co = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        co.unobserve(e.target);
+        var el = e.target, end = parseFloat(el.dataset.count), dec = +el.dataset.dec, suf = el.dataset.suffix || '';
+        var t0 = null, dur = 1100;
+        function step(t) {
+          if (!t0) t0 = t;
+          var p = Math.min(1, (t - t0) / dur), v = end * (1 - Math.pow(1 - p, 3));
+          el.textContent = v.toFixed(dec).replace('.', ',') + suf;
+          if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      });
+    }, { threshold: 0.6 });
+    document.querySelectorAll('[data-count]').forEach(function (el) { co.observe(el); });
+  }
+
+  // stos przekrojów
+  (function () {
+    var svg = document.getElementById('slicer'), range = document.getElementById('sl-range');
+    if (!svg) return;
+    var NS = 'http://www.w3.org/2000/svg', N = 160, L0 = 70, L1 = 90, BASE = 450, STEP = 2.05;
+    function el(n, a) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); return e; }
+    function y(i) { return BASE - (i - 1) * STEP; }
+    var lines = el('g', {});
+    for (var i = 1; i <= N; i++) {
+      var yy = y(i), les = i >= L0 && i <= L1;
+      lines.appendChild(el('polyline', { 'class': 'ln' + (les ? ' les' : ''), points: '50,' + yy + ' 250,' + yy + ' 340,' + (yy - 78) }));
+    }
+    svg.appendChild(lines);
+    var face = el('g', {});
+    svg.appendChild(face);
+    var nOut = document.getElementById('sl-n'), sOut = document.getElementById('sl-s');
+    range.style.setProperty('--a', ((L0 - 1) / (N - 1) * 100) + '%');
+    range.style.setProperty('--b', ((L1 - 1) / (N - 1) * 100) + '%');
+    function draw(i) {
+      var yy = y(i), les = i >= L0 && i <= L1;
+      face.innerHTML = '';
+      face.appendChild(el('polygon', { 'class': 'face' + (les ? ' les' : ''), points: '50,' + yy + ' 250,' + yy + ' 340,' + (yy - 78) + ' 140,' + (yy - 78) }));
+      // przekrój w płaszczyźnie: (u,v) -> x = 50 + 200u + 90v, y = yy - 78v
+      var g = el('g', { transform: 'matrix(200,0,90,-78,50,' + yy + ')' });
+      g.appendChild(el('path', { 'class': 'anat', d: 'M0.06 0.2 Q0.18 0.95 0.47 0.42 Q0.5 0.36 0.53 0.42 Q0.82 0.95 0.94 0.2', 'vector-effect': 'non-scaling-stroke' }));
+      if (les) {
+        var t = (i - (L0 + L1) / 2) / ((L1 - L0) / 2 + 1), s = Math.sqrt(Math.max(0, 1 - t * t));
+        g.appendChild(el('ellipse', { 'class': 'lesion-dot', cx: 0.7, cy: 0.5, rx: 0.02 + 0.07 * s, ry: 0.03 + 0.13 * s, 'vector-effect': 'non-scaling-stroke' }));
+      }
+      face.appendChild(g);
+      nOut.textContent = i;
+      sOut.textContent = les ? 'zmiana widoczna' : 'bez zmiany';
+      sOut.classList.toggle('on', les);
+    }
+    var touched = false;
+    function set(i) { i = Math.max(1, Math.min(N, Math.round(i))); range.value = i; draw(i); }
+    range.addEventListener('input', function () { touched = true; draw(+range.value); });
+    function fromPointer(e) {
+      var r = svg.getBoundingClientRect(), py = (e.clientY - r.top) / r.height * 480;
+      set((BASE - py + 40) / STEP + 1);
+    }
+    var dragging = false;
+    svg.addEventListener('pointerdown', function (e) { dragging = touched = true; svg.setPointerCapture(e.pointerId); fromPointer(e); });
+    svg.addEventListener('pointermove', function (e) { if (dragging) fromPointer(e); });
+    svg.addEventListener('pointerup', function () { dragging = false; });
+    set(80);
+    // raz przewija się samo, gdy pojawi się na ekranie
+    if (!reduce && hasIO) {
+      var so = new IntersectionObserver(function (en) {
+        if (!en[0].isIntersecting) return;
+        so.disconnect();
+        var t0 = null;
+        function run(t) {
+          if (touched) return;
+          if (!t0) t0 = t;
+          var p = Math.min(1, (t - t0) / 3200);
+          set(1 + 79 * p * p * (3 - 2 * p));
+          if (p < 1) requestAnimationFrame(run); else set(80);
+        }
+        requestAnimationFrame(run);
+      }, { threshold: 0.5 });
+      so.observe(svg);
+    }
+  })();
+
+  // demo Dice: dwa okręgi o tym samym promieniu
+  (function () {
+    var range = document.getElementById('d-range');
+    if (!range) return;
+    var R = 80, mod = document.getElementById('d-mod'), both = document.getElementById('d-both'), out = document.getElementById('d-val');
+    function dice(d) {
+      if (d >= 2 * R) return 0;
+      var a = 2 * R * R * Math.acos(d / (2 * R)) - (d / 2) * Math.sqrt(4 * R * R - d * d);
+      return a / (Math.PI * R * R);
+    }
+    function upd() {
+      var d = +range.value;
+      mod.setAttribute('cx', 200 + d); both.setAttribute('cx', 200 + d);
+      out.textContent = dice(d).toFixed(2).replace('.', ',');
+    }
+    range.addEventListener('input', upd);
+    upd();
+  })();
+
+  // formularz: wynik modelu / po weryfikacji
+  (function () {
+    var f = document.getElementById('fields');
+    if (!f) return;
+    var btns = document.querySelectorAll('.seg button');
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        btns.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+        f.classList.toggle('raw', b.dataset.view === 'raw');
+      });
+    });
+  })();
+
+  // nagranie: różowy przycisk jak na slajdzie, kontrolki dopiero po starcie
+  var player = document.getElementById('player'), vid = document.getElementById('vid');
+  document.getElementById('play').addEventListener('click', function () {
+    player.classList.add('playing');
+    vid.controls = true;
+    vid.play();
+    vid.focus();
+  });
+
+  // bieżąca sekcja w nawigacji
+  var links = {};
+  document.querySelectorAll('.toc a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  if (hasIO) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting || !links[e.target.id]) return;
+        Object.keys(links).forEach(function (k) { links[k].removeAttribute('aria-current'); });
+        links[e.target.id].setAttribute('aria-current', 'true');
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    document.querySelectorAll('main section[id]').forEach(function (s) { spy.observe(s); });
+  }
+})();
+</script>
 </body>
 </html>

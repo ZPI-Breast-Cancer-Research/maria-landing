@@ -238,7 +238,7 @@
     background: var(--navy); border-radius: var(--radius); padding: 10px;
     box-shadow: 0 30px 80px -30px rgba(21, 39, 63, 0.55);
   }
-  .screen-inner { position: relative; border-radius: 8px; overflow: hidden; aspect-ratio: 1920 / 969; background: var(--navy); }
+  .screen-inner { position: relative; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; background: var(--navy); }
   .screen video { width: 100%; height: 100%; object-fit: cover; background: var(--navy); }
   .playbtn {
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -542,14 +542,14 @@
         <svg class="swoosh" viewBox="0 0 1440 200" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" d="M0 40 C360 10 620 60 900 110 C1120 150 1300 150 1440 120 L1440 190 C1280 215 1100 205 880 168 C600 120 340 80 0 112 Z"/></svg>
         <figure class="screen" style="margin-top:0;margin-bottom:0">
           <div class="screen-inner" id="player">
-            <video id="vid" playsinline preload="none" poster="demo-poster.jpg" aria-label="Nagranie: przegląd aplikacji MARIA">
-              <source src="demo.mp4" type="video/mp4">
-              Przeglądarka nie odtwarza wideo. <a href="demo.mp4">Pobierz nagranie</a>.
+            <video id="vid" playsinline preload="none" poster="maria-ocena-badania-poster.jpg" aria-label="Nagranie: przegląd aplikacji MARIA">
+              <source src="maria-ocena-badania.mp4" type="video/mp4">
+              Przeglądarka nie odtwarza wideo. <a href="maria-ocena-badania.mp4">Pobierz nagranie</a>.
             </video>
-            <span class="hot" style="left:4.5%;top:44%" aria-hidden="true">1</span>
-            <span class="hot" style="left:32%;top:56%" aria-hidden="true">2</span>
+            <span class="hot" style="left:4.5%;top:31%" aria-hidden="true">1</span>
+            <span class="hot" style="left:37.5%;top:55%" aria-hidden="true">2</span>
             <span class="hot" style="left:60%;top:42%" aria-hidden="true">3</span>
-            <span class="hot" style="left:86%;top:30%" aria-hidden="true">4</span>
+            <span class="hot" style="left:89.5%;top:33%" aria-hidden="true">4</span>
             <button class="playbtn" type="button" id="play"><span class="sr">Odtwórz nagranie aplikacji</span></button>
           </div>
         </figure>
